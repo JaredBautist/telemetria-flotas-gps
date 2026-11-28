@@ -169,6 +169,14 @@ También hay que contemplar los errores. Si Redis no responde en ese momento, la
 - **Claude Code (Anthropic):** para el simulador, el panel, el empaquetado con Docker, la documentación y las pruebas en un navegador real con Playwright.
 - **Formato de Kiro Feature Specs:** para organizar requisitos, diseño y tareas en `.kiro/specs/fleet-telemetry/`.
 
+**Metodología: Spec-Driven Development.** Trabajé con desarrollo guiado por especificaciones: antes de escribir código definí qué debía hacer el sistema y cómo se iba a comprobar. El flujo fue siempre el mismo:
+
+1. **Requisitos** (`requirements.md`): historias de usuario con 42 criterios de aceptación numerados.
+2. **Diseño** (`design.md`): contratos HTTP, modelo de datos y decisiones técnicas.
+3. **Tareas** (`tasks.md`): el plan por fases. Cada tarea indica qué criterios cumple y la evidencia que la cierra.
+
+La IA trabajó dentro de ese marco: implementaba una tarea, se verificaba contra sus criterios y solo entonces se marcaba como hecha. Así cada línea de código tiene un requisito que la justifica, y la especificación sirvió como punto de control para auditar lo que generaba la IA.
+
 **2. ¿Para qué tareas me apoyé en la IA?**
 
 - **Requisitos y orden del trabajo:** los definí yo. Decidí qué debía hacer el sistema y en qué orden se construía cada fase (backend, simulador, panel, Docker, documentación y SSE). La IA me ayudó a redactarlos en formato de criterios de aceptación.
@@ -185,6 +193,8 @@ También hay que contemplar los errores. Si Redis no responde en ese momento, la
 El detalle de cada caso está en el [registro de IA](docs/ai-log.md).
 
 ## Especificación y límites conocidos
+
+El proyecto siguió Spec-Driven Development: cada fase partió de estos documentos, y `tasks.md` registra la evidencia con la que se cerró cada tarea.
 
 | Documento | Contenido |
 |---|---|
