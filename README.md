@@ -25,6 +25,8 @@ docker compose up --build -d                         # 2. levanta MySQL, el API 
 docker compose --profile simulator up simulator      # 3. inicia el simulador (Ctrl+C lo detiene)
 ```
 
+El paso 1 es obligatorio: sin `.env`, Compose se detiene con el mensaje «falta .env; ejecuta primero ./scripts/setup-local».
+
 Abre <http://localhost:3000>. El API queda en <http://localhost:8000>. Si alguno de esos puertos está ocupado, cambia `WEB_PORT` o `API_PORT` en `.env` antes del paso 2.
 
 Para correr todas las pruebas con el stack levantado: `./scripts/test`. Ejecuta 46 pruebas del backend contra MySQL 8, 5 del simulador y 5 del panel.
