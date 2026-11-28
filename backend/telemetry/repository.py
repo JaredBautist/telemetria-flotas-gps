@@ -85,3 +85,18 @@ def record_reading(
         except OperationalError as exc:
             if exc.args[0] != MYSQL_DEADLOCK or attempt == MAX_WRITE_ATTEMPTS:
                 raise
+        except Vehicle.DoesNotExist:
+            # A delete removed the duplicate-insert winner before the locking read.
+            if attempt == MAX_WRITE_ATTEMPTS:
+                raise
+
+
+@transaction.atomic
+def delete_vehicle(vehicle_id: str) -> bool:
+    """Lock an exact ID and delete its snapshot and history. Return False if absent."""
+    try:
+        vehicle = Vehicle.objects.select_for_update().get(pk=vehicle_id)
+    except Vehicle.DoesNotExist:
+        return False
+    vehicle.delete()
+    return True
