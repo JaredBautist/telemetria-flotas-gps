@@ -157,16 +157,9 @@ Además revisé el panel en Chromium con Playwright: en 390, 768 y 1440 px, tema
 
 ## Pregunta de reflexión: caché y base de datos al eliminar un vehículo
 
-<!-- REESCRIBIR CON MIS PALABRAS -->
+Al eliminar un vehículo hay que garantizar que también se elimine o invalide su información en Redis, para que el sistema no muestre datos obsoletos. La base de datos es la fuente principal de información, así que el orden importa: primero se elimina en la base de datos y, solo cuando ese borrado está confirmado, se borra la clave en Redis. Si se hiciera al revés y fallara la base, Redis quedaría sin un vehículo que sigue existiendo.
 
-La base de datos es la fuente de verdad y el caché es solo una copia para leer más rápido. Al eliminar un vehículo hay que garantizar que el caché nunca vuelva a mostrar algo que la base ya no tiene. Para eso:
-
-1. **Borrar primero en la base, dentro de una transacción.** Si se borra primero el caché y luego falla la base, el vehículo sigue existiendo y el caché se vuelve a llenar sin problema. Al revés, el caché mostraría un vehículo inexistente.
-2. **Invalidar el caché solo después del commit.** En Django eso es `transaction.on_commit`. Si se invalida antes y la transacción se revierte, se perdió la entrada sin motivo. Es preferible borrar la clave en lugar de escribir un valor nuevo.
-3. **Reintentar la invalidación si Redis falla.** Si Redis no responde en ese momento, la base ya borró el vehículo pero el caché todavía lo tiene. Hay que guardar la tarea pendiente (por ejemplo en una tabla de eventos o una cola) y reintentarla hasta que se cumpla.
-4. **Evitar que una lectura vieja vuelva a llenar el caché.** Una consulta pudo leer el vehículo antes del borrado y escribirlo en el caché justo después de invalidarlo. Se evita guardando un número de versión, o dejando una marca de «borrado» por unos segundos que impida volver a escribir esa clave.
-5. **Ponerle un TTL a todas las claves.** Si todo lo anterior fallara, la inconsistencia dura como máximo ese tiempo.
-6. **Coordinarlo con las escrituras en curso.** En este proyecto el borrado y la ingesta usan el mismo bloqueo por vehículo. Así, una lectura que llega durante el borrado queda claramente antes o después, y el caché se invalida también cuando esa lectura crea el vehículo de nuevo.
+También hay que contemplar los errores. Si Redis no responde en ese momento, la invalidación se guarda como pendiente y se reintenta hasta que se cumpla. Otro caso es una consulta que leyó el vehículo justo antes del borrado y lo vuelve a guardar en el caché justo después; se puede evitar con un número de versión o una marca temporal de "eliminado". Por último, todas las claves deberían tener un tiempo de expiración (TTL), para que, si algo falla, el dato obsoleto no dure más que ese tiempo.
 
 ## Reporte de IA
 
