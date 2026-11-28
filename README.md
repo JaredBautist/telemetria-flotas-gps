@@ -163,27 +163,24 @@ También hay que contemplar los errores. Si Redis no responde en ese momento, la
 
 ## Reporte de IA
 
-<!-- REESCRIBIR CON MIS PALABRAS -->
-
 **1. ¿Qué herramientas de IA usé?**
 
-- **Codex (OpenAI):** redactó la especificación y construyó el backend. Un segundo agente la revisó.
-- **Claude Code (Anthropic):** terminó el simulador, construyó el panel, el empaquetado con Docker y esta documentación, y revisó todo en un navegador real con Playwright.
-- **Formato de Kiro Feature Specs:** lo usé para ordenar requisitos, diseño y tareas en `.kiro/specs/fleet-telemetry/`.
+- **Codex (OpenAI):** para el backend y la primera versión de la especificación.
+- **Claude Code (Anthropic):** para el simulador, el panel, el empaquetado con Docker, la documentación y las pruebas en un navegador real con Playwright.
+- **Formato de Kiro Feature Specs:** para organizar requisitos, diseño y tareas en `.kiro/specs/fleet-telemetry/`.
 
 **2. ¿Para qué tareas me apoyé en la IA?**
 
-- Para redactar los requisitos con criterios de aceptación numerados y revisar que cada criterio tuviera una tarea y una prueba.
-- Para escribir el código de cada fase con la prueba primero, y para generar las rutas simuladas.
-- Para la verificación: correr el simulador contra MySQL real, provocar caídas del API y revisar el panel en varios tamaños de pantalla.
-
-Las decisiones de diseño (calcular el estado al consultar, la hora del servidor, SSE con polling de respaldo y el mapa en vivo) las tomé yo y la IA las implementó. Revisé cada fase antes de hacer el commit.
+- **Requisitos y orden del trabajo:** los definí yo. Decidí qué debía hacer el sistema y en qué orden se construía cada fase (backend, simulador, panel, Docker, documentación y SSE). La IA me ayudó a redactarlos en formato de criterios de aceptación.
+- **Código:** lo escribió la IA, pero cada fase pasó por mi auditoría antes del commit. Revisaba que cumpliera los requisitos, que los nombres y las responsabilidades fueran claros y que yo pudiera explicar cada parte.
+- **Pruebas:** las automaticé con la IA: pruebas del backend contra MySQL, del simulador y del panel, además de la revisión en el navegador.
+- **Decisiones de diseño:** calcular el estado al consultar, usar la hora del servidor, SSE con polling de respaldo y el mapa con datos en vivo.
 
 **3. ¿Qué errores de la IA encontré y cómo los corregí?**
 
-- **Una hora mal interpretada.** La IA aceptaba `12:30.5Z` y la guardaba como medio segundo extra, cuando el dispositivo había reportado medio minuto (12:30:30). Lo reproduje por HTTP, se corrigió el parser para que la fracción respete la unidad que la precede y quedó una prueba de regresión.
-- **Un mapa que pasaba las pruebas pero no cargaba.** Las pruebas unitarias pasaban, pero en el navegador real el mapa base no aparecía (`Worker failed to load`). El empaquetado de Next.js movía un archivo que MapLibre busca por ruta relativa. Lo encontré solo porque pedí revisarlo en un navegador; ahora ese archivo se sirve desde `public/`.
-- **Un contrato incompleto.** El primer diseño aceptaba el ID `A/B` al recibir datos, pero no definía cómo consultarlo ni borrarlo. Se agregó la codificación `~` y una prueba del recorrido completo.
+- **El contenedor de la base de datos no iniciaba.** Al levantar el proyecto con `docker compose up`, MySQL se reiniciaba una y otra vez y el API y el panel nunca arrancaban. La causa era que faltaba el archivo `.env` con las credenciales: la IA había configurado Compose de forma que, sin ese archivo, dejaba las contraseñas vacías sin avisar, y MySQL se niega a inicializar sin contraseña. Lo corregimos para que Compose se detenga al instante con el mensaje «falta .env; ejecuta primero ./scripts/setup-local», y lo agregué a las instrucciones.
+- **Un mapa que pasaba las pruebas pero no cargaba.** Las pruebas unitarias pasaban, pero en el navegador real el mapa base no aparecía (`Worker failed to load`). El empaquetado de Next.js movía un archivo que MapLibre busca por ruta relativa. Ahora ese archivo se sirve desde `public/`.
+- **Una hora mal interpretada.** La IA aceptaba `12:30.5Z` como medio segundo extra, cuando el dispositivo había reportado medio minuto (12:30:30). Lo reproduje por HTTP, se corrigió el parser y quedó una prueba de regresión.
 
 El detalle de cada caso está en el [registro de IA](docs/ai-log.md).
 
