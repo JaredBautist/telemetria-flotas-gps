@@ -27,7 +27,7 @@ docker compose --profile simulator up simulator      # 3. inicia el simulador (C
 
 Abre <http://localhost:3000>. El API queda en <http://localhost:8000>. Si alguno de esos puertos está ocupado, cambia `WEB_PORT` o `API_PORT` en `.env` antes del paso 2.
 
-Para correr todas las pruebas con el stack levantado: `./scripts/test`. Ejecuta 42 pruebas del backend contra MySQL 8, 5 del simulador y 5 del panel.
+Para correr todas las pruebas con el stack levantado: `./scripts/test`. Ejecuta 46 pruebas del backend contra MySQL 8, 5 del simulador y 5 del panel.
 
 ### Sin Docker
 
@@ -47,7 +47,7 @@ El paso 1 crea la base y el usuario con `mysql -uroot`. Si tu instalación usa o
 flowchart LR
     S[Simulador Python] -->|POST /gps cada 3-5 s| A[API Django REST]
     A -->|transacción con bloqueo por vehículo| DB[(MySQL 8)]
-    W[Panel Next.js] -->|GET /vehicles cada 5 s<br/>DELETE /vehicles/id| A
+    W[Panel Next.js] -->|SSE /vehicles/stream<br/>respaldo: GET /vehicles cada 5 s<br/>DELETE /vehicles/id| A
     W -->|mosaicos vectoriales| M[OpenFreeMap]
 ```
 
@@ -62,6 +62,7 @@ Dentro del backend, cada archivo tiene una sola responsabilidad:
 | `status.py` | Regla pura que decide el estado a partir de dos relojes y la hora actual. No depende de Django. |
 | `snapshots.py` | Lee la flota en una consulta y calcula el estado de todos con la misma hora. |
 | `views.py` | Traduce HTTP: códigos de estado y cuerpos de respuesta. |
+| `stream.py` | Flujo SSE con la misma lista que `GET /vehicles`. |
 | `errors.py` | Convierte cualquier error en JSON en español, sin trazas internas. |
 
 ### Decisiones principales
@@ -83,7 +84,9 @@ Uso la hora del servidor, no la del dispositivo, porque el reloj de un GPS puede
 
 **Escrituras simultáneas.** Si llegan dos lecturas del mismo vehículo al mismo tiempo, la segunda espera el bloqueo de fila (`SELECT ... FOR UPDATE`) de la primera. Si dos lecturas intentan crear el mismo vehículo nuevo, una gana y la otra actualiza la fila ganadora. Un borrado toma el mismo bloqueo, así que una lectura queda antes del borrado (y se borra con él) o después (y crea un vehículo nuevo).
 
-**Polling en lugar de WebSockets o SSE.** El PDF pide consultar cada 5 segundos, y con cinco vehículos es suficiente. El panel espera 5 s desde que termina cada consulta, así que nunca hay dos peticiones simultáneas. Si el API no responde, conserva los últimos datos, muestra un aviso y sigue reintentando.
+**SSE con polling de respaldo (bonus).** El panel abre `GET /vehicles/stream`, un flujo de Server-Sent Events que envía la flota completa al conectarse, justo después de cada lectura o borrado confirmado, y al menos cada 3 s. Ese envío periódico deja ver el paso a «Sin señal» aunque nadie transmita, y mantiene la conexión activa. Elegí SSE y no WebSockets porque el panel solo recibe datos: SSE usa HTTP normal, el navegador lo trae incorporado (`EventSource`) y no exige otro protocolo. Si el stream falla, el panel lo cierra y pasa a un único ciclo de consultas a `GET /vehicles`, 5 s después de que termina cada una, como pide el PDF. Si el API no responde, conserva los últimos datos, muestra un aviso y sigue reintentando. El encabezado indica qué modo está activo: «En vivo (SSE)» o «Consulta cada 5 s».
+
+El aviso de cambios es un contador en memoria del proceso del API. Alcanza para esta demo, que corre un solo proceso. Con varios procesos o servidores haría falta un canal compartido, por ejemplo Redis pub/sub.
 
 **Mapa en tiempo real, no datos fijos.** El PDF permitía usar datos estáticos en el mapa. Lo conecté a los datos reales porque es justamente lo que se quiere ver: el marcador de cada vehículo se mueve con el simulador. Leaflet maneja el mapa y los marcadores, y los mosaicos vienen de OpenFreeMap, que no pide clave de API.
 
@@ -95,6 +98,7 @@ Uso la hora del servidor, no la del dispositivo, porque el reloj de un GPS puede
 |---|---|---|
 | `POST /gps` | 201 con la lectura guardada | 400 con el campo inválido |
 | `GET /vehicles` | 200 con la lista ordenada por ID (o `[]`) | — |
+| `GET /vehicles/stream` | 200 `text/event-stream`: evento `snapshot` con la misma lista | 405 con otros métodos |
 | `GET /vehicles/<id>` | 200 con el vehículo | 404 `{"error":"Vehículo no encontrado"}` |
 | `DELETE /vehicles/<id>` | 204 sin cuerpo, borra también el historial | 404 |
 | `GET /health` | 200 si el API llega a la base | 503 si no |
@@ -143,11 +147,11 @@ Enviados: 167 | OK: 143 | Errores esperados: 24 | Fallos inesperados: 0
 
 | Suite | Qué cubre | Cómo correrla |
 |---|---|---|
-| Backend (42) | Validación de cada campo, límites de 60 y 120 s, borrado y recreación, IDs especiales y escrituras simultáneas en MySQL | `./scripts/test` o `DB_ENGINE=sqlite` en local |
+| Backend (46) | Validación de cada campo, límites de 60 y 120 s, borrado y recreación, IDs especiales, escrituras simultáneas en MySQL y eventos SSE | `./scripts/test` o `DB_ENGINE=sqlite` en local |
 | Simulador (5) | Que el recorrido no salga de Bogotá, la inyección de errores con probabilidad 0 y 1, la espera entre reintentos y el cierre | `python -m unittest` en `simulator/` |
 | Panel (5) | Codificación de IDs igual a la del API, textos de «hace N segundos», hora local y conteos por estado | `npm test` en `frontend/` |
 
-Además revisé el panel en Chromium con Playwright: en 390, 768 y 1440 px, tema claro y oscuro, con una caída y recuperación del API y el borrado con confirmación.
+Además revisé el panel en Chromium con Playwright: en 390, 768 y 1440 px, tema claro y oscuro, con una caída y recuperación del API y el borrado con confirmación. Con SSE, un vehículo nuevo apareció en 0,3 s sin ninguna consulta a `GET /vehicles`. Al detener el API, el panel pasó a polling, y tras la recuperación hizo 2 consultas en 11 s: un solo ciclo.
 
 ## Pregunta de reflexión: caché y base de datos al eliminar un vehículo
 
@@ -178,7 +182,7 @@ La base de datos es la fuente de verdad y el caché es solo una copia para leer 
 - Para escribir el código de cada fase con la prueba primero, y para generar las rutas simuladas.
 - Para la verificación: correr el simulador contra MySQL real, provocar caídas del API y revisar el panel en varios tamaños de pantalla.
 
-Las decisiones de diseño (calcular el estado al consultar, la hora del servidor, polling y el mapa en vivo) las tomé yo y la IA las implementó. Revisé cada fase antes de hacer el commit.
+Las decisiones de diseño (calcular el estado al consultar, la hora del servidor, SSE con polling de respaldo y el mapa en vivo) las tomé yo y la IA las implementó. Revisé cada fase antes de hacer el commit.
 
 **3. ¿Qué errores de la IA encontré y cómo los corregí?**
 

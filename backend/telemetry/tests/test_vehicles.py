@@ -137,7 +137,6 @@ class VehicleApiTests(TestCase):
             "~fh",
             "~Vg",
             "~IEE",
-            "stream",
             ".",
             "..",
             "Á",

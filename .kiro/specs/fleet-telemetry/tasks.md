@@ -55,9 +55,10 @@ Work from the [requirements](requirements.md) and [design](design.md). The numbe
     - Evidence 2026-11-28 from a copy of the tracked files: `./scripts/setup-local` created an owner-only .env. `docker compose up --build -d` became healthy in order db → api → web. `./scripts/test` passed 42 backend tests on MySQL 8, 5 simulator tests and 5 Vitest tests. The simulator profile reached the API at http://api:8000. curl returned 201, 400 (missing field), 400 (lat 91), 200, 204 and 404. Five vehicles survived `down` + `up`. Playwright saw the production web build draw the map with no console errors. Natively, `run-local` served the API (uvicorn) and the panel (200), and `run-simulator` sent 10 attempts with 0 unexpected. Not rehearsed: the MySQL provisioning inside `setup-local --native`. This machine's only native MySQL belongs to another project.
     - _Requirements: 7.1, 7.2, 7.3_
 
-- [ ] 7. Phase 6 · Optional transport
-  - [ ] 7.1 Add SSE only after the core acceptance checks pass.
+- [x] 7. Phase 6 · Optional transport
+  - [x] 7.1 Add SSE only after the core acceptance checks pass.
     - Under ASGI, check post-commit emissions, periodic snapshots during silence, keepalives and disconnect cleanup. Force fallback and count polling loops. Record the decision if this bonus is deferred.
+    - Evidence 2026-11-28: four AsyncClient tests cover the first event, a change sent before the timed snapshot, timed snapshots during silence, and 405 while a vehicle named `stream` stays reachable at `~c3RyZWFt`. Under uvicorn with MySQL, a POST appeared in the next event before the 3 s tick. A client disconnect left no errors in the API log. In Chromium, a new vehicle showed up in 0.32 s with zero GET /vehicles requests. Stopping the API switched the panel to polling with the banner, and after recovery it made 2 requests in 11 s, a single loop. Shutdown waits at most 2 s for open streams. Limit: the change signal stays inside one process.
     - _Requirements: 9.1, 9.2_
 
 - [ ] 8. Phase 7 · Candidate handoff

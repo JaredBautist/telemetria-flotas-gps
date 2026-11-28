@@ -2,6 +2,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from django.conf import settings
+from django.utils import timezone
+
 from .repository import load_vehicles
 from .status import VehicleStatus, compute_status
 
@@ -41,3 +44,13 @@ def read_snapshots(
         )
         for vehicle in vehicles
     ]
+
+
+def current_snapshots(vehicle_id: str | None = None) -> list[Snapshot]:
+    """Read snapshots now with the configured status thresholds."""
+    return read_snapshots(
+        vehicle_id,
+        clock=timezone.now,
+        moving_window_seconds=settings.MOVING_WINDOW_SECONDS,
+        no_signal_seconds=settings.NO_SIGNAL_SECONDS,
+    )

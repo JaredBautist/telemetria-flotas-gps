@@ -16,7 +16,7 @@ const FleetMap = dynamic(() => import("./FleetMap"), {
 });
 
 export function FleetDashboard() {
-  const { vehicles, lastSuccessAt, error, remove } = useVehicles();
+  const { vehicles, lastSuccessAt, error, transport, remove } = useVehicles();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -67,7 +67,12 @@ export function FleetDashboard() {
           <h1 id="fleet-heading" tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
             Monitoreo de flota
           </h1>
-          <LastUpdated at={lastSuccessAt} />
+          <div className="flex flex-wrap items-center gap-x-3">
+            <LastUpdated at={lastSuccessAt} />
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+              {transport === "stream" ? "En vivo (SSE)" : "Consulta cada 5 s"}
+            </span>
+          </div>
         </div>
         <dl className="flex gap-2" aria-label="Vehículos por estado">
           {STATUS_ORDER.map((status) => (
