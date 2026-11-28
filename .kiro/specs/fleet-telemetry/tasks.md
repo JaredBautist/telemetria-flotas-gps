@@ -7,17 +7,17 @@ Work from the [requirements](requirements.md) and [design](design.md). The numbe
     - The approved baseline is recorded in commit 346c960. All three spec documents now live together under .kiro/specs/fleet-telemetry.
     - _Requirements: 1.1, 2.1, 3.1, 4.2, 5.1, 6.1, 7.1, 8.1, 9.1_
 
-- [ ] 2. Phase 1 · Backend foundation and ingestion
-  - [ ] 2.1 Set up Django/DRF, MySQL configuration, CORS, JSON error handling and the health route.
+- [x] 2. Phase 1 · Backend foundation and ingestion
+  - [x] 2.1 Set up Django/DRF, MySQL configuration, CORS, JSON error handling and the health route.
     - Probe /health with the database reachable and unavailable. Check required environment settings and the explicit SQLite test switch.
     - _Requirements: 7.3_
-  - [ ] 2.2 Create Vehicle and GpsReading with constraints, FK and the history index.
+  - [x] 2.2 Create Vehicle and GpsReading with constraints, FK and the history index.
     - Inspect migration SQL. Apply, reverse and reapply it on a disposable MySQL 8 database.
     - _Requirements: 1.1, 1.4, 3.3_
-  - [ ] 2.3 Validate the POST boundary and serialize 201 and 400 responses.
+  - [x] 2.3 Validate the POST boundary and serialize 201 and 400 responses.
     - Test each missing/null/wrong type, invalid JSON and root shapes, range endpoints, non-finite values, timezone normalization and out-of-range dates. Assert unchanged storage on 400.
     - _Requirements: 1.1, 1.2, 1.3, 1.5, 1.6_
-  - [ ] 2.4 Persist the reading and update receipt/movement clocks in a single transaction.
+  - [x] 2.4 Persist the reading and update receipt/movement clocks in a single transaction.
     - Test first and repeated posts, six-decimal movement and rollback. Overlap first-create and update requests on real MySQL and compare the snapshot with the last serialized reading.
     - _Requirements: 1.1, 1.4, 2.1, 2.2, 2.6_
 
