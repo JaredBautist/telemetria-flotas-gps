@@ -1,0 +1,6 @@
+#!/bin/sh
+# Native mode: send simulated readings to the local API. Extra flags pass through.
+set -eu
+cd "$(dirname "$0")/.."
+API_PORT=$(sed -n 's/^API_PORT=//p' .env 2>/dev/null)
+exec .venv/bin/python simulator/simulator.py --api-url "http://localhost:${API_PORT:-8000}" "$@"

@@ -4,6 +4,8 @@ asgiref==3.13.0
     # via
     #   django
     #   django-cors-headers
+click==8.5.1
+    # via uvicorn
 django==5.2.19
     # via
     #   -r requirements.in
@@ -13,7 +15,11 @@ django-cors-headers==4.9.0
     # via -r requirements.in
 djangorestframework==3.18.3
     # via -r requirements.in
+h11==0.16.0
+    # via uvicorn
 mysqlclient==2.3.2
     # via -r requirements.in
 sqlparse==0.6.1
     # via django
+uvicorn==0.55.0
+    # via -r requirements.in

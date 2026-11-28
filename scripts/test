@@ -1,0 +1,11 @@
+#!/bin/sh
+# Run every test suite against the Compose stack (start it first with docker compose up -d).
+set -eu
+cd "$(dirname "$0")/.."
+
+echo "== Backend (Django + MySQL 8)"
+docker compose exec -T api python manage.py test telemetry --noinput
+echo "== Simulador"
+docker compose run --rm --no-deps --entrypoint python simulator -m unittest test_simulator
+echo "== Panel (Vitest)"
+docker build --quiet --target test frontend > /dev/null && echo "OK"

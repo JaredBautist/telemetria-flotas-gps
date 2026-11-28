@@ -49,9 +49,10 @@ Work from the [requirements](requirements.md) and [design](design.md). The numbe
     - Evidence 2026-11-28: Playwright on Chromium at 390/768/1440 px in light and dark themes, with no console errors. "Ver en mapa" opened the VH-003 popup, and clicking a marker selected its row. Escape closed the dialog and returned focus to its trigger. Confirming removed VH-005 and announced it. The attribution reads OpenFreeMap © OpenMapTiles, OpenStreetMap. The real frame is docs/captura-panel.png. The maplibre worker is served from public/ because bundling breaks its relative URL.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7_
 
-- [ ] 6. Phase 5 · Reproducible delivery
-  - [ ] 6.1 Package MySQL, API and standalone Next.js with a simulator profile, health dependencies and secret setup.
+- [x] 6. Phase 5 · Reproducible delivery
+  - [x] 6.1 Package MySQL, API and standalone Next.js with a simulator profile, health dependencies and secret setup.
     - Rehearse both startup paths from a clean checkout and verify retained data after restart. Run backend, simulator, frontend and MySQL integration checks via one command. Record the commands and outcomes.
+    - Evidence 2026-11-28 from a copy of the tracked files: `./scripts/setup-local` created an owner-only .env. `docker compose up --build -d` became healthy in order db → api → web. `./scripts/test` passed 42 backend tests on MySQL 8, 5 simulator tests and 5 Vitest tests. The simulator profile reached the API at http://api:8000. curl returned 201, 400 (missing field), 400 (lat 91), 200, 204 and 404. Five vehicles survived `down` + `up`. Playwright saw the production web build draw the map with no console errors. Natively, `run-local` served the API (uvicorn) and the panel (200), and `run-simulator` sent 10 attempts with 0 unexpected. Not rehearsed: the MySQL provisioning inside `setup-local --native`. This machine's only native MySQL belongs to another project.
     - _Requirements: 7.1, 7.2, 7.3_
 
 - [ ] 7. Phase 6 · Optional transport

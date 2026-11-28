@@ -1,0 +1,35 @@
+#!/bin/sh
+# Create .env with random development secrets (kept on later runs).
+# With --native, also install dependencies, provision MySQL and migrate.
+set -eu
+cd "$(dirname "$0")/.."
+
+if [ ! -f .env ]; then
+  umask 077
+  sed -e "s/^SECRET_KEY=$/SECRET_KEY=$(openssl rand -hex 32)/" \
+      -e "s/^DB_PASSWORD=$/DB_PASSWORD=$(openssl rand -hex 16)/" \
+      -e "s/^MYSQL_ROOT_PASSWORD=$/MYSQL_ROOT_PASSWORD=$(openssl rand -hex 16)/" \
+      .env.example > .env
+  echo "Creado .env con credenciales locales aleatorias."
+else
+  echo "Se conserva el .env existente."
+fi
+
+[ "${1:-}" = "--native" ] || exit 0
+
+set -a; . ./.env; set +a
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --quiet --upgrade pip
+.venv/bin/python -m pip install --quiet -r backend/requirements.txt -r backend/requirements-dev.txt -r simulator/requirements.txt
+(cd frontend && npm ci --no-audit --no-fund)
+
+# Uses the local administrator login; override with MYSQL_ADMIN="mysql -uroot -p" or "sudo mysql".
+${MYSQL_ADMIN:-mysql -uroot} <<SQL
+CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4;
+CREATE USER IF NOT EXISTS '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASSWORD';
+ALTER USER '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASSWORD';
+GRANT ALL PRIVILEGES ON \`$DB_NAME\`.* TO '$DB_USER'@'localhost';
+GRANT ALL PRIVILEGES ON \`test_$DB_NAME\`.* TO '$DB_USER'@'localhost';
+SQL
+.venv/bin/python backend/manage.py migrate --noinput
+echo "Listo. Ejecuta ./scripts/run-local"

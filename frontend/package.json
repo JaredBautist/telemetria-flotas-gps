@@ -9,8 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "predev": "cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/",
-    "prebuild": "cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/"
+    "predev": "mkdir -p public && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/",
+    "prebuild": "mkdir -p public && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/"
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",
