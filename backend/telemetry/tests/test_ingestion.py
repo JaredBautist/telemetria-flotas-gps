@@ -48,6 +48,24 @@ class GpsIngestionTests(TestCase):
         )
         self.assertEqual(Vehicle.objects.get().last_seen, reading.received_at)
 
+    def test_fraction_applies_to_the_least_precise_time_unit(self):
+        for clock, expected_utc in [
+            ("12.5Z", "12:30:00Z"),
+            ("12:30.5Z", "12:30:30Z"),
+            ("1230,125+0230", "10:00:07.500000Z"),
+            ("12.000000001-05:00", "17:00:00.000003Z"),
+            ("12.999999999999999999999999999999", "12:59:59.999999Z"),
+            ("123045.12345678Z", "12:30:45.123456Z"),
+        ]:
+            with self.subTest(clock=clock):
+                response = self.post(
+                    {**self.sample, "timestamp": f"2026-11-27T{clock}"}
+                )
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assertEqual(
+                    response.json()["timestamp"], f"2026-11-27T{expected_utc}"
+                )
+
     def test_accepts_limits_zero_unicode_and_floating_point_coordinates(self):
         for lat, lng in [
             (-90, -180),

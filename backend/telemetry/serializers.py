@@ -1,15 +1,18 @@
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from decimal import ROUND_DOWN, Decimal, localcontext
 from typing import Never
 
 from rest_framework import serializers
 
 # fromisoformat also accepts arbitrary separators and normalizes offset minutes above 59.
 ISO_DATE_TIME = re.compile(
-    r"[\dW-]+[Tt ]\d{2}(?::?\d{2}){0,2}(?:[.,]\d+)?(?:Z|[+-]\d{2}(?::?[0-5]\d)?)?",
+    r"(?P<date>[\dW-]+)[Tt ](?P<clock>\d{2}(?::?\d{2}){0,2})"
+    r"(?:[.,](?P<fraction>\d+))?(?P<offset>Z|[+-]\d{2}(?::?[0-5]\d)?)?",
     re.ASCII,
 )
 MYSQL_MIN_YEAR = 1000
+MICROSECONDS_BY_CLOCK_DIGITS = {2: 3_600_000_000, 4: 60_000_000, 6: 1_000_000}
 
 
 class GpsField(serializers.Field):
@@ -59,15 +62,28 @@ class CoordinateField(GpsField):
         return float(value)
 
 
+def _parse_device_time(parts: re.Match[str]) -> datetime:
+    clock = parts["clock"]
+    instant = datetime.fromisoformat(f"{parts['date']}T{clock}{parts['offset'] or ''}")
+    if not parts["fraction"]:
+        return instant
+    unit = MICROSECONDS_BY_CLOCK_DIGITS[len(clock.replace(":", ""))]
+    # Truncate to storage precision even for a fraction arbitrarily close to the next unit.
+    with localcontext(rounding=ROUND_DOWN, prec=28):
+        microseconds = int(Decimal("0." + parts["fraction"]) * unit)
+    return instant + timedelta(microseconds=microseconds)
+
+
 class DeviceTimeField(GpsField):
     def to_internal_value(self, value: object) -> datetime:
         """Parse an ISO date and time, default a missing offset to UTC, and validate storage bounds."""
-        if not isinstance(value, str) or not ISO_DATE_TIME.fullmatch(value):
+        parts = ISO_DATE_TIME.fullmatch(value) if isinstance(value, str) else None
+        if parts is None:
             raise serializers.ValidationError(
                 "El campo 'timestamp' debe ser una fecha y hora ISO 8601"
             )
         try:
-            recorded_at = datetime.fromisoformat(value)
+            recorded_at = _parse_device_time(parts)
             utc = (
                 recorded_at.astimezone(UTC)
                 if recorded_at.tzinfo
