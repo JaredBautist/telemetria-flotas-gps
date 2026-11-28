@@ -7,3 +7,6 @@ __pycache__/
 *.py[cod]
 .ruff_cache/
 *.sqlite3
+graphify-out/
+node_modules/
+.next/

@@ -29,12 +29,14 @@ Work from the [requirements](requirements.md) and [design](design.md). The numbe
     - Check an empty 204, repeated 404, unrelated survivors and recreation. Round-trip VH-001, A/B, .., ~ and stream. Race ingestion and deletion on MySQL.
     - _Requirements: 3.3, 3.4, 3.5, 3.6_
 
-- [ ] 4. Phase 3 · Simulator
-  - [ ] 4.1 Implement seeded movement, stationary and silence profiles with CLI options.
+- [x] 4. Phase 3 · Simulator
+  - [x] 4.1 Implement seeded movement, stationary and silence profiles with CLI options.
     - Run the default fleet beyond 150 s and capture all three statuses together and the return of VH-004.
+    - Evidence 2026-11-28 on MySQL 8: at 135 s the fleet showed VH-001/002/005 moving, VH-003 stopped and VH-004 without signal; VH-004 reported again 150 s after its silence began. Totals: 167 sent, 143 OK, 24 expected, 0 unexpected.
     - _Requirements: 6.1, 6.2_
-  - [ ] 4.2 Implement fault injection, backoff and interruptible shutdown.
+  - [x] 4.2 Implement fault injection, backoff and interruptible shutdown.
     - Test probabilities 0 and 1 and the distribution over a larger seeded sample. Disconnect and restore the API, then interrupt and reconcile totals.
+    - Evidence 2026-11-28: with the API stopped, retries backed off 3 → 6 s and returned to 201 once it restarted. Ctrl+C during a 24 s backoff exited at once with 7 + 1 + 12 = 20 attempts.
     - _Requirements: 6.3, 6.4_
 
 - [ ] 5. Phase 4 · Operator panel
