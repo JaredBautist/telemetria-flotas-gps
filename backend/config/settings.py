@@ -2,6 +2,8 @@ import os
 
 from django.core.exceptions import ImproperlyConfigured
 
+from telemetry.status import DEFAULT_MOVING_WINDOW_SECONDS, DEFAULT_NO_SIGNAL_SECONDS
+
 
 def required_env(name: str) -> str:
     """Return a required setting or fail at startup without logging its value."""
@@ -17,6 +19,17 @@ def csv_env(name: str, default: str) -> list[str]:
         for item in os.environ.get(name, default).split(",")
         if item.strip()
     ]
+
+
+def positive_int_env(name: str, default: int) -> int:
+    """Read a duration in whole seconds, rejecting invalid values at startup."""
+    try:
+        value = int(os.environ.get(name, default))
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"{name} must be a positive integer") from exc
+    if value <= 0:
+        raise ImproperlyConfigured(f"{name} must be a positive integer")
+    return value
 
 
 SECRET_KEY = required_env("SECRET_KEY")
@@ -36,6 +49,10 @@ LANGUAGE_CODE = "es"
 TIME_ZONE = "UTC"
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+MOVING_WINDOW_SECONDS = positive_int_env(
+    "MOVING_WINDOW_SECONDS", DEFAULT_MOVING_WINDOW_SECONDS
+)
+NO_SIGNAL_SECONDS = positive_int_env("NO_SIGNAL_SECONDS", DEFAULT_NO_SIGNAL_SECONDS)
 
 DB_ENGINE = os.environ.get("DB_ENGINE", "mysql")
 if DB_ENGINE == "mysql":
