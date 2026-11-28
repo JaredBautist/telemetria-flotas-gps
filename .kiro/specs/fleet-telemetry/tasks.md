@@ -39,12 +39,14 @@ Work from the [requirements](requirements.md) and [design](design.md). The numbe
     - Evidence 2026-11-28: with the API stopped, retries backed off 3 → 6 s and returned to 201 once it restarted. Ctrl+C during a 24 s backoff exited at once with 7 + 1 + 12 = 20 attempts.
     - _Requirements: 6.3, 6.4_
 
-- [ ] 5. Phase 4 · Operator panel
-  - [ ] 5.1 Build the typed HTTP client, useVehicles and local freshness clock.
+- [x] 5. Phase 4 · Operator panel
+  - [x] 5.1 Build the typed HTTP client, useVehicles and local freshness clock.
     - Test long requests, unmount, stale responses and outage/recovery. Count requests while the age ticks. Use Vitest for time formatting and status presentation.
+    - Evidence 2026-11-28: Vitest covers ID path encoding against the API fixtures, age text, local time and status counts. In Chromium with the live simulator, stopping the API kept the five rows, the age kept counting and the banner appeared. The banner cleared on the first successful poll after restart. A delete discards older in-flight responses through a generation counter.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
-  - [ ] 5.2 Build the responsive list, counts, confirmation and linked map.
+  - [x] 5.2 Build the responsive list, counts, confirmation and linked map.
     - Check selection both ways, cancel/confirm and stale 404, focus return, pan/zoom, position changes, attribution, tile failure and local timestamps. Inspect 390/768/1440 px and light/dark themes in a browser. Capture a real frame.
+    - Evidence 2026-11-28: Playwright on Chromium at 390/768/1440 px in light and dark themes, with no console errors. "Ver en mapa" opened the VH-003 popup, and clicking a marker selected its row. Escape closed the dialog and returned focus to its trigger. Confirming removed VH-005 and announced it. The attribution reads OpenFreeMap © OpenMapTiles, OpenStreetMap. The real frame is docs/captura-panel.png. The maplibre worker is served from public/ because bundling breaks its relative URL.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7_
 
 - [ ] 6. Phase 5 · Reproducible delivery
