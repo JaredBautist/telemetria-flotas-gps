@@ -201,7 +201,6 @@ El proyecto siguió Spec-Driven Development: cada fase partió de estos document
 | [Requisitos](.kiro/specs/fleet-telemetry/requirements.md) | Historias de usuario y 42 criterios de aceptación |
 | [Diseño](.kiro/specs/fleet-telemetry/design.md) | Contratos HTTP, modelo de datos, concurrencia y decisiones |
 | [Tareas](.kiro/specs/fleet-telemetry/tasks.md) | Plan por fases con la evidencia de cada una |
-| [Guía de sustentación](docs/GUIA-SUSTENTACION.md) | Guion del video y preguntas probables |
 
 Límites conocidos:
 

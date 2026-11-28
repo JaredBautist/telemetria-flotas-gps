@@ -67,5 +67,5 @@ Work from the [requirements](requirements.md) and [design](design.md). The numbe
     - Evidence 2026-11-28: the README covers both startup paths, the real capture, Mermaid architecture, decisions, curl examples (201/400/200/204/404 checked on Compose), the cache reflection and the AI report. The reflection and the report carry the rewrite marker. Each AI correction cites a row in docs/ai-log.md.
     - _Requirements: 8.1, 8.2_
   - [ ] 8.2 Rehearse and deliver the presentation.
-    - Write docs/GUIA-SUSTENTACION.md with a 5–6 minute script, simulator faults, dashboard, code walkthrough and interviewer questions. Candidate finalizes the reflection, publishes the repository and records/uploads the unlisted video. Keep the candidate-owned `TODO: enlace YouTube no listado` placeholder until its link exists. Verify both links.
+    - Prepare a private 5–6 minute script, kept out of the repository, with simulator faults, dashboard, code walkthrough and interviewer questions. Candidate finalizes the reflection, publishes the repository and records/uploads the unlisted video. Keep the candidate-owned `TODO: enlace YouTube no listado` placeholder until its link exists. Verify both links.
     - _Requirements: 8.1, 8.3_

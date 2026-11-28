@@ -13,3 +13,6 @@ node_modules/
 
 # Assessment brief from the company, not part of the delivery
 *.pdf
+
+# Private presentation script, never published
+docs/GUIA-SUSTENTACION.md

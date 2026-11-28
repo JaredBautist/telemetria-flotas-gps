@@ -15,7 +15,7 @@
     hooks/                 useVehicles fetch lifecycle and mutations
     lib/                   api.ts HTTP adapter and types.ts wire types
   simulator/               independent Python CLI and its requirements
-  docs/                    ai-log.md and GUIA-SUSTENTACION.md
+  docs/                    ai-log.md and the panel capture
   docker-compose.yml
   .env.example
   README.md

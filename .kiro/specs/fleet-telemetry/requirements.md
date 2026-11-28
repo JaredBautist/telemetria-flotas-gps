@@ -8,7 +8,7 @@ The operator uses one screen to locate vehicles and distinguish a stationary veh
 - **Snapshot** — the latest accepted position and computed status for a vehicle at query time.
 - **Last contact** — server receipt time of the latest accepted reading. **Last movement** — receipt time when the position last changed at six decimal places, or the first receipt.
 
-The PDF (§§03–06) defines the evaluation. The project brief selects the stack and five simulated vehicles. User-facing copy, messages, README and presentation guide use Spanish. Code, technical specifications and commit messages use English.
+The PDF (§§03–06) defines the evaluation. The project brief selects the stack and five simulated vehicles. User-facing copy, messages and README use Spanish. Code, technical specifications and commit messages use English.
 
 ## Requirement 1. Receive GPS readings
 
@@ -104,7 +104,7 @@ The PDF (§§03–06) defines the evaluation. The project brief selects the stac
 
 1. **8.1** WHEN a reviewer opens the README, the system SHALL provide Spanish instructions, an actual panel capture, API examples, architecture and decisions, including the database/cache deletion reflection in the candidate’s own words.
 2. **8.2** WHEN the candidate prepares the AI report, the system SHALL identify tools and delegated tasks and cite a genuine correction from the development log.
-3. **8.3** WHEN the submission is ready, the system SHALL provide descriptive feature history in a public repository, a presentation guide and an unlisted YouTube link to the 3–7 minute face-and-screen demonstration.
+3. **8.3** WHEN the submission is ready, the system SHALL provide descriptive feature history in a public repository and an unlisted YouTube link to the 3–7 minute face-and-screen demonstration.
 
 ## Requirement 9. Stream snapshots (conditional bonus)
 
