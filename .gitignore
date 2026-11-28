@@ -10,3 +10,6 @@ __pycache__/
 graphify-out/
 node_modules/
 .next/
+
+# Assessment brief from the company, not part of the delivery
+*.pdf
