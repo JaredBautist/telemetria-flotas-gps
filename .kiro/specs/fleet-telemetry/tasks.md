@@ -61,8 +61,9 @@ Work from the [requirements](requirements.md) and [design](design.md). The numbe
     - _Requirements: 9.1, 9.2_
 
 - [ ] 8. Phase 7 · Candidate handoff
-  - [ ] 8.1 Complete the Spanish README, capture, Mermaid architecture, curl examples, cache reflection and AI report.
+  - [x] 8.1 Complete the Spanish README, capture, Mermaid architecture, curl examples, cache reflection and AI report.
     - Verify 201, both required 400s, 200, 404 and 204. Explain retention, stale cache repopulation, invalidation retries, TTL and in-flight writes. Mark the personal draft with `<!-- REESCRIBIR CON MIS PALABRAS -->` until the candidate revises it. Support each AI correction with the development log.
+    - Evidence 2026-11-28: the README covers both startup paths, the real capture, Mermaid architecture, decisions, curl examples (201/400/200/204/404 checked on Compose), the cache reflection and the AI report. The reflection and the report carry the rewrite marker. Each AI correction cites a row in docs/ai-log.md.
     - _Requirements: 8.1, 8.2_
   - [ ] 8.2 Rehearse and deliver the presentation.
     - Write docs/GUIA-SUSTENTACION.md with a 5–6 minute script, simulator faults, dashboard, code walkthrough and interviewer questions. Candidate finalizes the reflection, publishes the repository and records/uploads the unlisted video. Keep the candidate-owned `TODO: enlace YouTube no listado` placeholder until its link exists. Verify both links.

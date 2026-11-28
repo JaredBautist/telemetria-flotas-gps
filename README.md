@@ -1,70 +1,204 @@
 # Telemetría de flotas GPS
 
-Prueba técnica para recibir coordenadas de vehículos y mostrar su última posición y estado en un panel de monitoreo. El backend utiliza Python 3.12, Django REST Framework y MySQL 8.
+Prototipo que recibe coordenadas de vehículos, calcula si cada uno está en movimiento, detenido o sin señal, y los muestra en un panel web con mapa. Incluye un simulador que envía datos de cinco vehículos con un 10 % de errores intencionales.
 
-## Especificación
+**Video de sustentación:** TODO: enlace YouTube no listado
+
+![Panel de monitoreo con la lista de vehículos y el mapa de Bogotá](docs/captura-panel.png)
+
+| Parte | Tecnología | Carpeta |
+|---|---|---|
+| API REST | Python 3.12, Django 5.2, Django REST Framework, uvicorn | `backend/` |
+| Base de datos | MySQL 8 | `docker-compose.yml` |
+| Panel | Next.js 16, React 19, TypeScript, Tailwind CSS, Leaflet con mosaicos de OpenFreeMap | `frontend/` |
+| Simulador | Python 3.12 con `requests` | `simulator/` |
+
+## Cómo correrlo
+
+### Con Docker (recomendado)
+
+Requisitos: Docker con Compose, un shell POSIX y OpenSSL.
+
+```bash
+./scripts/setup-local                                # 1. crea .env con contraseñas aleatorias
+docker compose up --build -d                         # 2. levanta MySQL, el API y el panel
+docker compose --profile simulator up simulator      # 3. inicia el simulador (Ctrl+C lo detiene)
+```
+
+Abre <http://localhost:3000>. El API queda en <http://localhost:8000>. Si alguno de esos puertos está ocupado, cambia `WEB_PORT` o `API_PORT` en `.env` antes del paso 2.
+
+Para correr todas las pruebas con el stack levantado: `./scripts/test`. Ejecuta 42 pruebas del backend contra MySQL 8, 5 del simulador y 5 del panel.
+
+### Sin Docker
+
+Requisitos: Python 3.12, Node 22, MySQL 8 en marcha y lo necesario para compilar `mysqlclient` (compilador C, cabeceras de MySQL o MariaDB y `pkg-config`).
+
+```bash
+./scripts/setup-local --native    # 1. .env, dependencias, base de datos y migración
+./scripts/run-local               # 2. API y panel
+./scripts/run-simulator           # 3. en otra terminal
+```
+
+El paso 1 crea la base y el usuario con `mysql -uroot`. Si tu instalación usa otra forma de entrar como administrador, indícala con `MYSQL_ADMIN="sudo mysql" ./scripts/setup-local --native`.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    S[Simulador Python] -->|POST /gps cada 3-5 s| A[API Django REST]
+    A -->|transacción con bloqueo por vehículo| DB[(MySQL 8)]
+    W[Panel Next.js] -->|GET /vehicles cada 5 s<br/>DELETE /vehicles/id| A
+    W -->|mosaicos vectoriales| M[OpenFreeMap]
+```
+
+Son tres programas independientes que solo comparten el contrato HTTP. Separarlos permite probar y explicar cada uno por su cuenta, y el simulador funciona como cualquier dispositivo externo.
+
+Dentro del backend, cada archivo tiene una sola responsabilidad:
+
+| Archivo | Qué hace |
+|---|---|
+| `serializers.py` | Valida el JSON de entrada con los tipos originales. Rechaza, por ejemplo, `"4.7"` como texto, `true` o `NaN`. |
+| `repository.py` | Guarda la lectura y actualiza la última posición en una sola transacción. |
+| `status.py` | Regla pura que decide el estado a partir de dos relojes y la hora actual. No depende de Django. |
+| `snapshots.py` | Lee la flota en una consulta y calcula el estado de todos con la misma hora. |
+| `views.py` | Traduce HTTP: códigos de estado y cuerpos de respuesta. |
+| `errors.py` | Convierte cualquier error en JSON en español, sin trazas internas. |
+
+### Decisiones principales
+
+**MySQL en lugar de memoria.** Un diccionario en memoria pierde todo al reiniciar y no muestra cómo se manejan escrituras simultáneas. Guardo dos tablas: `GpsReading` es el historial completo y `Vehicle` guarda la última posición de cada vehículo. Así `GET /vehicles` lee una fila por vehículo en lugar de recorrer todo el historial en cada consulta. El costo es una escritura extra por lectura.
+
+**El estado se calcula al consultar, no se guarda.** Un vehículo que deja de transmitir no envía nada que avise que perdió la señal. Si el estado estuviera guardado, haría falta un proceso que lo revisara cada cierto tiempo. En cambio guardo dos relojes del servidor:
+
+- `last_seen`: cuándo llegó la última lectura.
+- `last_moved_at`: cuándo cambió la posición por última vez, comparando con 6 decimales (unos 11 cm).
+
+| Al consultar | Estado |
+|---|---|
+| Han pasado más de 120 s desde la última lectura | Sin señal |
+| La posición cambió hace 60 s o menos | En movimiento |
+| La posición no cambia desde hace más de 60 s | Detenido |
+
+Uso la hora del servidor, no la del dispositivo, porque el reloj de un GPS puede estar desfasado. La hora reportada por el dispositivo se guarda aparte en el historial. Los umbrales se configuran con `MOVING_WINDOW_SECONDS` y `NO_SIGNAL_SECONDS`.
+
+**Escrituras simultáneas.** Si llegan dos lecturas del mismo vehículo al mismo tiempo, la segunda espera el bloqueo de fila (`SELECT ... FOR UPDATE`) de la primera. Si dos lecturas intentan crear el mismo vehículo nuevo, una gana y la otra actualiza la fila ganadora. Un borrado toma el mismo bloqueo, así que una lectura queda antes del borrado (y se borra con él) o después (y crea un vehículo nuevo).
+
+**Polling en lugar de WebSockets o SSE.** El PDF pide consultar cada 5 segundos, y con cinco vehículos es suficiente. El panel espera 5 s desde que termina cada consulta, así que nunca hay dos peticiones simultáneas. Si el API no responde, conserva los últimos datos, muestra un aviso y sigue reintentando.
+
+**Mapa en tiempo real, no datos fijos.** El PDF permitía usar datos estáticos en el mapa. Lo conecté a los datos reales porque es justamente lo que se quiere ver: el marcador de cada vehículo se mueve con el simulador. Leaflet maneja el mapa y los marcadores, y los mosaicos vienen de OpenFreeMap, que no pide clave de API.
+
+**IDs con caracteres especiales.** Si un dispositivo envía `A/B`, la barra rompería la ruta `/vehicles/A/B`. Los IDs simples como `VH-001` se usan tal cual. Los demás se codifican como `~` seguido del ID en base64url, así que `A/B` se consulta en `/vehicles/~QS9C`. El panel hace esa codificación por su cuenta.
+
+## API
+
+| Método y ruta | Respuesta correcta | Errores |
+|---|---|---|
+| `POST /gps` | 201 con la lectura guardada | 400 con el campo inválido |
+| `GET /vehicles` | 200 con la lista ordenada por ID (o `[]`) | — |
+| `GET /vehicles/<id>` | 200 con el vehículo | 404 `{"error":"Vehículo no encontrado"}` |
+| `DELETE /vehicles/<id>` | 204 sin cuerpo, borra también el historial | 404 |
+| `GET /health` | 200 si el API llega a la base | 503 si no |
+
+Ejemplos con el stack levantado:
+
+```bash
+curl -i http://localhost:8000/gps -H 'Content-Type: application/json' \
+  -d '{"vehicle_id":"VH-001","lat":4.7110,"lng":-74.0721,"timestamp":"2025-06-01T10:00:00Z"}'
+# 201 {"vehicle_id":"VH-001","lat":4.711,"lng":-74.0721,"timestamp":"2025-06-01T10:00:00Z","received_at":"..."}
+
+curl -i http://localhost:8000/gps -H 'Content-Type: application/json' \
+  -d '{"vehicle_id":"VH-001","lat":91,"lng":-74.0721,"timestamp":"2025-06-01T10:00:00Z"}'
+# 400 {"error":"Datos inválidos","message":"El campo 'lat' debe estar entre -90 y 90","fields":{"lat":"..."}}
+
+curl -i http://localhost:8000/vehicles
+curl -i http://localhost:8000/vehicles/VH-001
+curl -i -X DELETE http://localhost:8000/vehicles/VH-001   # 204
+curl -i http://localhost:8000/vehicles/VH-001             # 404
+```
+
+Reglas de validación: `vehicle_id` es texto de 1 a 64 caracteres sin contar espacios al inicio y al final. `lat` es un número entre -90 y 90 y `lng` entre -180 y 180, con los extremos incluidos. `timestamp` es una fecha y hora ISO 8601; sin zona horaria se asume UTC. Si varios campos fallan, `fields` los lista todos. Una petición inválida no modifica la base.
+
+## Simulador
+
+```bash
+docker compose --profile simulator up simulator
+# o, sin Docker: ./scripts/run-simulator --vehicles 5 --error-rate 0.1 --seed 42
+```
+
+| Vehículo | Comportamiento |
+|---|---|
+| VH-001, VH-002, VH-005 | Se mueven por Bogotá con pasos pequeños y un rumbo que cambia poco a poco |
+| VH-003 | Repite siempre la misma posición, así que pasa a «Detenido» al minuto |
+| VH-004 | Después de cada lectura correcta se queda callado 150 s, así que pasa a «Sin señal» |
+
+Cada vehículo envía una lectura cada 3 a 5 segundos. Alrededor del 10 % de los envíos llevan un error a propósito: falta un campo, latitud o longitud fuera de rango, hora inválida, ID vacío o latitud como texto. Cada línea del log muestra el vehículo, el error inyectado, el código HTTP y el mensaje del API. Si el API se cae, el simulador espera 3, 6, 12… hasta 30 s entre reintentos. Al detenerlo con Ctrl+C imprime un resumen como este:
+
+```text
+Enviados: 167 | OK: 143 | Errores esperados: 24 | Fallos inesperados: 0
+```
+
+«Fallos inesperados» cuenta cualquier respuesta que no corresponda: un dato válido rechazado, uno inválido aceptado o un error de red.
+
+## Pruebas
+
+| Suite | Qué cubre | Cómo correrla |
+|---|---|---|
+| Backend (42) | Validación de cada campo, límites de 60 y 120 s, borrado y recreación, IDs especiales y escrituras simultáneas en MySQL | `./scripts/test` o `DB_ENGINE=sqlite` en local |
+| Simulador (5) | Que el recorrido no salga de Bogotá, la inyección de errores con probabilidad 0 y 1, la espera entre reintentos y el cierre | `python -m unittest` en `simulator/` |
+| Panel (5) | Codificación de IDs igual a la del API, textos de «hace N segundos», hora local y conteos por estado | `npm test` en `frontend/` |
+
+Además revisé el panel en Chromium con Playwright: en 390, 768 y 1440 px, tema claro y oscuro, con una caída y recuperación del API y el borrado con confirmación.
+
+## Pregunta de reflexión: caché y base de datos al eliminar un vehículo
+
+<!-- REESCRIBIR CON MIS PALABRAS -->
+
+La base de datos es la fuente de verdad y el caché es solo una copia para leer más rápido. Al eliminar un vehículo hay que garantizar que el caché nunca vuelva a mostrar algo que la base ya no tiene. Para eso:
+
+1. **Borrar primero en la base, dentro de una transacción.** Si se borra primero el caché y luego falla la base, el vehículo sigue existiendo y el caché se vuelve a llenar sin problema. Al revés, el caché mostraría un vehículo inexistente.
+2. **Invalidar el caché solo después del commit.** En Django eso es `transaction.on_commit`. Si se invalida antes y la transacción se revierte, se perdió la entrada sin motivo. Es preferible borrar la clave en lugar de escribir un valor nuevo.
+3. **Reintentar la invalidación si Redis falla.** Si Redis no responde en ese momento, la base ya borró el vehículo pero el caché todavía lo tiene. Hay que guardar la tarea pendiente (por ejemplo en una tabla de eventos o una cola) y reintentarla hasta que se cumpla.
+4. **Evitar que una lectura vieja vuelva a llenar el caché.** Una consulta pudo leer el vehículo antes del borrado y escribirlo en el caché justo después de invalidarlo. Se evita guardando un número de versión, o dejando una marca de «borrado» por unos segundos que impida volver a escribir esa clave.
+5. **Ponerle un TTL a todas las claves.** Si todo lo anterior fallara, la inconsistencia dura como máximo ese tiempo.
+6. **Coordinarlo con las escrituras en curso.** En este proyecto el borrado y la ingesta usan el mismo bloqueo por vehículo. Así, una lectura que llega durante el borrado queda claramente antes o después, y el caché se invalida también cuando esa lectura crea el vehículo de nuevo.
+
+## Reporte de IA
+
+<!-- REESCRIBIR CON MIS PALABRAS -->
+
+**1. ¿Qué herramientas de IA usé?**
+
+- **Codex (OpenAI):** redactó la especificación y construyó el backend. Un segundo agente la revisó.
+- **Claude Code (Anthropic):** terminó el simulador, construyó el panel, el empaquetado con Docker y esta documentación, y revisó todo en un navegador real con Playwright.
+- **Formato de Kiro Feature Specs:** lo usé para ordenar requisitos, diseño y tareas en `.kiro/specs/fleet-telemetry/`.
+
+**2. ¿Para qué tareas me apoyé en la IA?**
+
+- Para redactar los requisitos con criterios de aceptación numerados y revisar que cada criterio tuviera una tarea y una prueba.
+- Para escribir el código de cada fase con la prueba primero, y para generar las rutas simuladas.
+- Para la verificación: correr el simulador contra MySQL real, provocar caídas del API y revisar el panel en varios tamaños de pantalla.
+
+Las decisiones de diseño (calcular el estado al consultar, la hora del servidor, polling y el mapa en vivo) las tomé yo y la IA las implementó. Revisé cada fase antes de hacer el commit.
+
+**3. ¿Qué errores de la IA encontré y cómo los corregí?**
+
+- **Una hora mal interpretada.** La IA aceptaba `12:30.5Z` y la guardaba como medio segundo extra, cuando el dispositivo había reportado medio minuto (12:30:30). Lo reproduje por HTTP, se corrigió el parser para que la fracción respete la unidad que la precede y quedó una prueba de regresión.
+- **Un mapa que pasaba las pruebas pero no cargaba.** Las pruebas unitarias pasaban, pero en el navegador real el mapa base no aparecía (`Worker failed to load`). El empaquetado de Next.js movía un archivo que MapLibre busca por ruta relativa. Lo encontré solo porque pedí revisarlo en un navegador; ahora ese archivo se sirve desde `public/`.
+- **Un contrato incompleto.** El primer diseño aceptaba el ID `A/B` al recibir datos, pero no definía cómo consultarlo ni borrarlo. Se agregó la codificación `~` y una prueba del recorrido completo.
+
+El detalle de cada caso está en el [registro de IA](docs/ai-log.md).
+
+## Especificación y límites conocidos
 
 | Documento | Contenido |
 |---|---|
-| [Requisitos](.kiro/specs/fleet-telemetry/requirements.md) | Historias de usuario y criterios de aceptación numerados |
-| [Diseño](.kiro/specs/fleet-telemetry/design.md) | Contratos HTTP, modelo de datos, concurrencia y decisiones técnicas |
-| [Plan de implementación](.kiro/specs/fleet-telemetry/tasks.md) | Tareas por fase, criterios asociados y evidencia para cerrarlas |
-| [Registro de IA](docs/ai-log.md) | Hallazgos y correcciones que servirán para la sustentación |
+| [Requisitos](.kiro/specs/fleet-telemetry/requirements.md) | Historias de usuario y 42 criterios de aceptación |
+| [Diseño](.kiro/specs/fleet-telemetry/design.md) | Contratos HTTP, modelo de datos, concurrencia y decisiones |
+| [Tareas](.kiro/specs/fleet-telemetry/tasks.md) | Plan por fases con la evidencia de cada una |
+| [Guía de sustentación](docs/GUIA-SUSTENTACION.md) | Guion del video y preguntas probables |
 
-La carpeta `.kiro/specs/fleet-telemetry/` sigue el flujo de requisitos, diseño y tareas de [Kiro Feature Specs](https://kiro.dev/docs/specs/feature-specs/).
+Límites conocidos:
 
-## Probar la ingesta
-
-Desde la raíz, prepara un entorno Python 3.12 con las dependencias de compilación de `mysqlclient` (compilador C, cabeceras de MySQL o MariaDB y `pkg-config`).
-
-```bash
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
-SECRET_KEY="$(openssl rand -hex 32)" DB_ENGINE=sqlite .venv/bin/python backend/manage.py test telemetry
-```
-
-Las pruebas de bloqueo concurrente requieren MySQL 8. Para ejecutarlas, configura las variables de [.env.example](.env.example) en la terminal con una base dedicada y un usuario de desarrollo autorizado para crear y eliminar la base de pruebas de Django. Usa `DB_ENGINE=mysql` y ejecuta `.venv/bin/python backend/manage.py test telemetry`.
-
-Con MySQL configurado, aplica la migración e inicia la API local. El puerto 8001 de este ejemplo permite probarla aunque otra aplicación esté usando el 8000.
-
-```bash
-.venv/bin/python backend/manage.py migrate
-.venv/bin/python backend/manage.py runserver 127.0.0.1:8001
-```
-
-En otra terminal puedes comprobar la conexión a la base y enviar una lectura.
-
-```bash
-curl -i http://127.0.0.1:8001/health
-curl -i http://127.0.0.1:8001/gps -H 'Content-Type: application/json' \
-  -d '{"vehicle_id":"VH-001","lat":4.711,"lng":-74.0721,"timestamp":"2026-11-27T09:30:00-05:00"}'
-```
-
-La API devuelve `201` con la hora del dispositivo normalizada a `14:30:00Z` y la hora de recepción en `received_at`. Cambiar la latitud a `91` devuelve `400` y conserva intacta la lectura anterior.
-
-## Consultar y eliminar un vehículo
-
-Después de enviar la lectura anterior, estos comandos permiten seguir el recorrido completo.
-
-```bash
-curl -i http://127.0.0.1:8001/vehicles
-curl -i http://127.0.0.1:8001/vehicles/VH-001
-curl -i -X DELETE http://127.0.0.1:8001/vehicles/VH-001
-curl -i http://127.0.0.1:8001/vehicles/VH-001
-```
-
-El listado se ordena por ID y devuelve `[]` cuando la flota está vacía. Cada vehículo muestra `vehicle_id`, `last_lat`, `last_lng`, `last_seen` y `status`. El detalle usa los mismos cinco campos. El borrado elimina también el historial de ese vehículo y devuelve `204` con cuerpo vacío. La última consulta devuelve `404` con `{"error":"Vehículo no encontrado"}`. Si llega otra lectura válida para el mismo ID, se crea un vehículo con historial nuevo.
-
-Los identificadores distinguen mayúsculas y minúsculas. Para un ID que contiene una barra, como `A/B`, la ruta de consulta y eliminación es `/vehicles/~QS9C`. El JSON sigue mostrando `A/B`. El [contrato de rutas](.kiro/specs/fleet-telemetry/design.md#http-contract) detalla la codificación de caracteres especiales.
-
-El estado se calcula en cada consulta con la hora del servidor. La tabla usa los umbrales predeterminados.
-
-| Qué ocurrió al consultar | Estado |
-|---|---|
-| Han pasado más de 120 s desde la recepción más reciente | Sin señal |
-| Hay señal y el último cambio de posición ocurrió hace 60 s o menos | En movimiento |
-| Hay señal y el último cambio de posición ocurrió hace más de 60 s | Detenido |
-
-La primera lectura inicia ambos relojes. Reenviar la misma posición renueva la señal. El reloj de movimiento avanza únicamente cuando alguna coordenada cambia al redondearla a seis decimales. La base conserva las coordenadas completas. Por ejemplo, si un vehículo guarda silencio tras su primera lectura, a los 120 s figura como detenido y a los 121 s figura sin señal.
-
-Puedes configurar los umbrales mediante `MOVING_WINDOW_SECONDS` y `NO_SIGNAL_SECONDS` antes de iniciar la API.
+- **Sin autenticación ni límite de peticiones.** Es una demo local que escucha solo en `127.0.0.1`; publicarla requeriría ambas cosas.
+- **El historial crece sin límite.** En producción agregaría una política de retención que borre por lotes las lecturas más antiguas, usando el índice `(vehicle, received_at)`.
+- **El mapa base necesita internet y WebGL.** Si falla, el panel lo avisa y la lista sigue funcionando.
