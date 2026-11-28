@@ -1,11 +1,12 @@
 # Fleet telemetry design
 
-**Proposed contract** · Review alongside [the acceptance criteria](SPEC.md) and [delivery tasks](TASKS.md).
+**Approved functional baseline** · [Numbered acceptance criteria](requirements.md) · [Implementation and verification tasks](tasks.md).
 
 ## Repository and module boundaries
 
 ```text
-fleet-telemetry/
+./                         repository root containing the assessment PDF
+  .kiro/specs/fleet-telemetry/  requirements.md, design.md, tasks.md
   backend/                 Django configuration and one telemetry feature
     telemetry/             domain rule, use cases, ORM repository, HTTP serializers/views, tests
   frontend/                Next.js App Router, strict TypeScript, Tailwind CSS
@@ -14,7 +15,7 @@ fleet-telemetry/
     hooks/                 useVehicles fetch lifecycle and mutations
     lib/                   api.ts HTTP adapter and types.ts wire types
   simulator/               independent Python CLI and its requirements
-  docs/                    SPEC, DESIGN, TASKS, ai-log and GUIA-SUSTENTACION
+  docs/                    ai-log.md and GUIA-SUSTENTACION.md
   docker-compose.yml
   .env.example
   README.md
@@ -28,6 +29,39 @@ flowchart LR
     A -->|transaction or snapshot query| DB[(MySQL 8)]
     W[Next.js operator panel] -->|GET vehicles / DELETE vehicle| A
     W -->|Liberty vector tiles| M[OpenFreeMap]
+```
+
+## Component contracts
+
+| Component | Input → output | Verification boundary |
+|---|---|---|
+| HTTP serializer | Untrusted JSON → validated device report or localized field errors | Raw HTTP requests, including malformed JSON |
+| Ingestion repository | Validated report → committed reading and vehicle snapshot clocks | MySQL transaction, concurrent create/update and rollback |
+| Status rule | Last contact, last movement, server time → one of three literal labels | Table-driven tests using an injected clock |
+| Fleet controller hook | Successful snapshot or transport failure → list, freshness and connection state | Controlled delays, unmount and stale responses |
+| FleetMap | Current vehicle snapshots and selected ID → keyed markers and selection events | Real browser, tile failure, zoom and bidirectional selection |
+
+## Ingestion sequence
+
+```mermaid
+sequenceDiagram
+    participant Device
+    participant API
+    participant DB as MySQL
+    Device->>API: POST /gps
+    alt Invalid body or field
+        API-->>Device: 400 with field diagnostics
+    else Valid report
+        API->>DB: Begin transaction and lock or create vehicle
+        API->>DB: Update clocks and append reading
+        alt Both writes succeed
+            API->>DB: Commit
+            API-->>Device: 201 with stored reading
+        else Write fails
+            API->>DB: Roll back both changes
+            API-->>Device: Localized error if retry cannot succeed
+        end
+    end
 ```
 
 ## HTTP contract
@@ -111,3 +145,16 @@ Open localhost:3000 in the browser. The setup helper creates missing random dev 
 | ADR-03 · Refresh with predictable failure behavior | Ship polling first. Consider SSE under ASGI/uvicorn only after the core passes. If added, send the same snapshots after committed ingests and about every 3 s, issue pings, clean up disconnected clients and revert to polling on failure. A single API process suffices for the demonstration. | WebSockets add a bidirectional protocol to a read-only stream. Redis or Channels would introduce unnecessary infrastructure. |
 | ADR-04 · Deliver a usable geographic view | Leaflet manages interaction and markers. MapLibre renders the OpenFreeMap vector layer. Tile requests need network access and a working graphics context. | Static mock coordinates simplify setup but break the visible connection to the simulator. |
 | ADR-05 · Keep the exercise explainable | One Django feature with explicit transport, service and persistence boundaries, one Next.js screen with local state. Operate as a local single-tenant demo on loopback. | Separate services, authentication, a global state store and rate limiting add work beyond the brief. Public hosting would require a separate access and traffic-control design. |
+
+## Correctness properties and verification
+
+| Property | Requirements | Representative check |
+|---|---|---|
+| An invalid request leaves the history and snapshot unchanged. A committed valid request adds exactly one reading. | 1.1–1.4 | Compare row counts and snapshot fields before and after HTTP requests, including rollback and concurrent first reports on MySQL. |
+| Only server receipt and movement clocks influence status. | 2.1–2.6 | At t=0 a new vehicle is moving. With no further reports it is stopped at t=61 and t=120, and loses signal at t=121. An unchanged report at t=122 restores “Detenido”. |
+| An ID denotes the same vehicle in storage, detail and delete. | 3.1–3.6 | Use two IDs differing only in case, and the reserved path fixtures. Delete one and verify the other survives. |
+| Every rendered ID contributes exactly once to the list, marker collection and status counts when the map is available. | 4.2–4.6 | Select a vehicle, move its marker on refresh, then delete it. Inspect counts and selection at each step. |
+| A failed or superseded fetch cannot make old data look fresh. | 5.1–5.5 | Delay a response across a delete; simulate an outage and reconnect. Assert snapshot identity, age and active request count. |
+| Simulator totals reconcile when all workers exit. | 6.1–6.4 | Compare attempted transmissions with successful, expected rejection and unexpected failure counts after interruption. |
+| A clean local launch, restart and external handoff have independently observable evidence. | 7.1–7.3, 8.1–8.3 | Rehearse both launch recipes and check the candidate-owned repository and video links during delivery. |
+| A stream failure leaves one active refresh transport. | 9.1–9.2 | Disconnect a working stream during silence and observe a single five-second polling loop. |
