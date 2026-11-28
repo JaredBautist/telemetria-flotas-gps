@@ -100,3 +100,13 @@ def delete_vehicle(vehicle_id: str) -> bool:
         return False
     vehicle.delete()
     return True
+
+
+def load_vehicles(vehicle_id: str | None) -> list[Vehicle]:
+    """Fetch current coordinates and clocks for matching IDs in one ordered query."""
+    vehicles = Vehicle.objects.only(
+        "vehicle_id", "last_lat", "last_lng", "last_seen", "last_moved_at"
+    ).order_by("vehicle_id")
+    if vehicle_id is not None:
+        vehicles = vehicles.filter(pk=vehicle_id)
+    return list(vehicles)

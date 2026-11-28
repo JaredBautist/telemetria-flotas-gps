@@ -21,11 +21,11 @@ Work from the [requirements](requirements.md) and [design](design.md). The numbe
     - Test first and repeated posts, six-decimal movement and rollback. Overlap first-create and update requests on real MySQL and compare the snapshot with the last serialized reading.
     - _Requirements: 1.1, 1.4, 2.1, 2.2, 2.6_
 
-- [ ] 3. Phase 2 · Read and delete
-  - [ ] 3.1 Implement the pure status rule and ordered snapshot queries.
+- [x] 3. Phase 2 · Read and delete
+  - [x] 3.1 Implement the pure status rule and ordered snapshot queries.
     - Exercise 59/60/61 and 119/120/121 s with an injected clock. Check list/detail shape, empty list, missing ID and fixed list query count as the fleet grows.
     - _Requirements: 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.4_
-  - [ ] 3.2 Implement delete, cascade and ID addressing.
+  - [x] 3.2 Implement delete, cascade and ID addressing.
     - Check an empty 204, repeated 404, unrelated survivors and recreation. Round-trip VH-001, A/B, .., ~ and stream. Race ingestion and deletion on MySQL.
     - _Requirements: 3.3, 3.4, 3.5, 3.6_
 

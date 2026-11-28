@@ -12,6 +12,7 @@ ISO_DATE_TIME = re.compile(
     re.ASCII,
 )
 MYSQL_MIN_YEAR = 1000
+MAX_VEHICLE_ID_LENGTH = 64
 MICROSECONDS_BY_CLOCK_DIGITS = {2: 3_600_000_000, 4: 60_000_000, 6: 1_000_000}
 
 
@@ -31,9 +32,9 @@ class VehicleIdField(GpsField):
         if not isinstance(value, str):
             raise serializers.ValidationError("El campo 'vehicle_id' debe ser texto")
         vehicle_id = value.strip()
-        if not 1 <= len(vehicle_id) <= 64:
+        if not 1 <= len(vehicle_id) <= MAX_VEHICLE_ID_LENGTH:
             raise serializers.ValidationError(
-                "El campo 'vehicle_id' debe tener entre 1 y 64 caracteres"
+                f"El campo 'vehicle_id' debe tener entre 1 y {MAX_VEHICLE_ID_LENGTH} caracteres"
             )
         try:
             vehicle_id.encode("utf-8")
@@ -120,3 +121,11 @@ class ReadingSerializer(serializers.Serializer):
     lng = serializers.FloatField()
     timestamp = serializers.DateTimeField(source="recorded_at", default_timezone=UTC)
     received_at = serializers.DateTimeField(default_timezone=UTC)
+
+
+class SnapshotSerializer(serializers.Serializer):
+    vehicle_id = serializers.CharField()
+    last_lat = serializers.FloatField()
+    last_lng = serializers.FloatField()
+    last_seen = serializers.DateTimeField(default_timezone=UTC)
+    status = serializers.CharField()
