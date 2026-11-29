@@ -2,7 +2,7 @@
 
 Prototipo que recibe coordenadas de vehículos, calcula si cada uno está en movimiento, detenido o sin señal, y los muestra en un panel web con mapa. Incluye un simulador que envía datos de cinco vehículos con un 10 % de errores intencionales.
 
-**Video de sustentación:** TODO: enlace YouTube no listado
+**Video de sustentación:** <https://youtu.be/0_nI6vt8I6g>
 
 ![Panel de monitoreo con la lista de vehículos y el mapa de Bogotá](docs/captura-panel.png)
 

@@ -61,11 +61,12 @@ Work from the [requirements](requirements.md) and [design](design.md). The numbe
     - Evidence 2026-11-28: four AsyncClient tests cover the first event, a change sent before the timed snapshot, timed snapshots during silence, and 405 while a vehicle named `stream` stays reachable at `~c3RyZWFt`. Under uvicorn with MySQL, a POST appeared in the next event before the 3 s tick. A client disconnect left no errors in the API log. In Chromium, a new vehicle showed up in 0.32 s with zero GET /vehicles requests. Stopping the API switched the panel to polling with the banner, and after recovery it made 2 requests in 11 s, a single loop. Shutdown waits at most 2 s for open streams. Limit: the change signal stays inside one process.
     - _Requirements: 9.1, 9.2_
 
-- [ ] 8. Phase 7 · Candidate handoff
+- [x] 8. Phase 7 · Candidate handoff
   - [x] 8.1 Complete the Spanish README, capture, Mermaid architecture, curl examples, cache reflection and AI report.
     - Verify 201, both required 400s, 200, 404 and 204. Explain retention, stale cache repopulation, invalidation retries, TTL and in-flight writes. Mark the personal draft with `<!-- REESCRIBIR CON MIS PALABRAS -->` until the candidate revises it. Support each AI correction with the development log.
     - Evidence 2026-11-28: the README covers both startup paths, the real capture, Mermaid architecture, decisions, curl examples (201/400/200/204/404 checked on Compose), the cache reflection and the AI report. The reflection and the report carry the rewrite marker. Each AI correction cites a row in docs/ai-log.md.
     - _Requirements: 8.1, 8.2_
-  - [ ] 8.2 Rehearse and deliver the presentation.
+  - [x] 8.2 Rehearse and deliver the presentation.
     - Prepare a private 5–6 minute script, kept out of the repository, with simulator faults, dashboard, code walkthrough and interviewer questions. Candidate finalizes the reflection, publishes the repository and records/uploads the unlisted video. Keep the candidate-owned `TODO: enlace YouTube no listado` placeholder until its link exists. Verify both links.
+    - Evidence 2026-11-29: the candidate recorded the face-and-screen demo and published it as unlisted. The README links https://youtu.be/0_nI6vt8I6g and the repository is public at github.com/JaredBautist/telemetria-flotas-gps.
     - _Requirements: 8.1, 8.3_
